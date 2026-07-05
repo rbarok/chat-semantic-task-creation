@@ -1,0 +1,28 @@
+resources:
+  apps:
+    llm_task_chat:
+      name: llm-task-chat-${bundle.target}
+      description: "Governed LLM task chat — human-in-the-loop task capture (dev)"
+      source_code_path: ..
+      resources:
+        - name: lakebase-postgres
+          description: "Lakebase Postgres for app.chat_* tables"
+          postgres:
+            branch: ${var.lakebase_branch}
+            database: ${var.lakebase_database}
+            permission: CAN_CONNECT_AND_CREATE
+        - name: llm-endpoint
+          description: "Capture LLM serving endpoint (CAN_QUERY for app SP)"
+          serving_endpoint:
+            name: ${var.llm_serving_endpoint_name}
+            permission: CAN_QUERY
+        - name: judge-worker-job
+          description: "Phase 3 async judge worker — manual trigger from chat UI (dev)"
+          job:
+            id: ${resources.jobs.turn_judge_worker.id}
+            permission: CAN_MANAGE_RUN
+        - name: mlflow-sidecar-job
+          description: "Phase 3 MLflow sidecar — manual trigger from chat UI (dev)"
+          job:
+            id: ${resources.jobs.turn_mlflow_sidecar.id}
+            permission: CAN_MANAGE_RUN

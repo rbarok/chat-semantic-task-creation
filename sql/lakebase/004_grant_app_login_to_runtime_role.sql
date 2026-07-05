@@ -1,0 +1,13 @@
+-- Post-deploy: grant app login role membership in least-privilege runtime role (T21+)
+-- Persona: Lakebase | Run once after first Databricks App deploy
+--
+-- 1. Deploy: uv run databricks bundle deploy -t dev && uv run databricks bundle run llm_task_chat -t dev
+-- 2. Find app SP postgres role:
+--      uv run databricks postgres list-roles "$LAKEBASE_BRANCH_ID"
+--    Look for identity_type SERVICE_PRINCIPAL (postgres_role is a workspace-specific UUID)
+-- 3. Run as Lakebase superuser (workspace OAuth), then redeploy not required:
+--
+-- GRANT llm_task_chat_app TO "<app-sp-postgres-role>";
+--
+-- Example (replace with your app SP postgres_role from list-roles):
+-- GRANT llm_task_chat_app TO "<app-sp-postgres-role>";

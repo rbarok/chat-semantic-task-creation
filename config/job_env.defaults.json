@@ -1,0 +1,14 @@
+{
+  "JUDGE_ENABLED": "1",
+  "MLFLOW_ENABLED": "1",
+  "MLFLOW_TRACKING_URI": "databricks",
+  "MLFLOW_EXPERIMENT_ID": "",
+  "MLFLOW_EXPERIMENT_NAME": "/Shared/llm_task_chat_eval",
+  "LLM_SERVING_ENDPOINT_NAME": "databricks-gpt-oss-20b",
+  "JUDGE_SERVING_ENDPOINT_NAME": "databricks-gpt-oss-20b",
+  "LAKEBASE_BRANCH_ID": "projects/llm-chat-dev/branches/production",
+  "LAKEBASE_PG_ROLE": "llm_task_chat_app",
+  "PULSE_BUCKET_MINUTES": "10",
+  "PULSE_MIN_TURNS": "3",
+  "PULSE_LLM_ENRICH_ENABLED": "1"
+}

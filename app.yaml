@@ -1,0 +1,54 @@
+command:
+  - "uvicorn"
+  - "main:app"
+  - "--app-dir"
+  - "app"
+  - "--host"
+  - "0.0.0.0"
+  - "--port"
+  - "8000"
+
+env:
+  - name: LAKEBASE_ENDPOINT
+    valueFrom: lakebase-postgres
+  - name: LLM_SERVING_ENDPOINT_NAME
+    valueFrom: llm-endpoint
+  - name: LAKEBASE_PG_ROLE
+    value: llm_task_chat_app
+  # Phase 3 eval — disabled in chat app; judge + MLflow run via bundle jobs only (T53).
+  - name: MLFLOW_ENABLED
+    value: "0"
+  - name: JUDGE_ENABLED
+    value: "0"
+  - name: LEADERSHIP_ALLOW_WORKSPACE_USER
+    value: "1"
+  - name: LEADERSHIP_ALLOW_HEADER
+    value: "0"
+  # Leadership auth: verified x-forwarded-access-token only when deployed (not X-Leadership-User-Id).
+  - name: BUNDLE_TARGET
+    value: "dev"
+  # Dev manual eval — leadership-gated; bundle jobs via CAN_MANAGE_RUN (resources/app.yml).
+  - name: EVAL_TRIGGER_ENABLED
+    value: "1"
+  - name: LAKEBASE_BROWSER_ENABLED
+    value: "1"
+  - name: MLFLOW_BROWSER_ENABLED
+    value: "1"
+  - name: EVAL_HEALTH_ENABLED
+    value: "1"
+  - name: REVIEW_TAB_ENABLED
+    value: "1"
+  - name: TEMPERATURE_TAB_ENABLED
+    value: "1"
+  - name: PULSE_AUTO_REFRESH
+    value: "1"
+  - name: PULSE_LLM_ENRICH_ENABLED
+    value: "1"
+  - name: MLFLOW_TRACKING_URI
+    value: "databricks"
+  - name: MLFLOW_EXPERIMENT_NAME
+    value: "/Shared/llm_task_chat_eval"
+  - name: JUDGE_WORKER_JOB_ID
+    valueFrom: judge-worker-job
+  - name: MLFLOW_SIDECAR_JOB_ID
+    valueFrom: mlflow-sidecar-job

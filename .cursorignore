@@ -1,0 +1,28 @@
+# Local secrets — never index
+.env
+.env.*
+!.env.example
+
+# Virtualenv and caches (large / not source)
+.venv/
+**/__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Machine-local installer state
+.ai-dev-kit/
+
+# Databricks local deploy state
+.databricks/
+
+# Build / deps noise
+node_modules/
+dist/
+build/
+.test-results/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

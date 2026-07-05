@@ -1,0 +1,52 @@
+bundle:
+  name: llm-task-chat-app
+
+include:
+  - resources/*.yml
+
+variables:
+  lakebase_project_id:
+    description: Lakebase Autoscaling project ID (dev — confirm with human before first deploy)
+    default: llm-chat-dev
+  lakebase_branch:
+    description: Lakebase branch resource path
+    default: projects/llm-chat-dev/branches/production
+  lakebase_database:
+    description: Lakebase database resource path on the production branch
+    default: projects/llm-chat-dev/branches/production/databases/databricks-postgres
+  llm_serving_endpoint_name:
+    description: Existing Foundation Model / serving endpoint name (human confirms per workspace)
+    default: databricks-gpt-oss-20b
+  judge_serving_endpoint_name:
+    description: Judge LLM endpoint (defaults to capture endpoint; override when using a separate model)
+    default: databricks-gpt-oss-20b
+  mlflow_experiment_name:
+    description: MLflow experiment name for per-turn LLM eval (capture + judge runs)
+    default: /Shared/llm_task_chat_eval
+  mlflow_experiment_id:
+    description: >-
+      Optional workspace MLflow experiment ID. When empty, jobs resolve the experiment
+      by mlflow_experiment_name at runtime.
+    default: ""
+  mlflow_enabled:
+    description: Enable MLflow turn logging in deployed app (0 or 1)
+    default: "1"
+  judge_enabled:
+    description: Enable shadow judge pipeline in deployed app (0 or 1)
+    default: "1"
+  uc_dev_catalog:
+    description: Dev UC catalog for analytics sync (T36/T37)
+    default: dev_llm_chat
+  dev_warehouse_id:
+    description: SQL warehouse for UC MERGE in sync job (confirm name in workspace)
+    lookup:
+      warehouse: Serverless Starter Warehouse
+
+# v1 dev only — no staging/prod targets (AML.TA0012 / Security Reviewer approval required)
+
+targets:
+  dev:
+    default: true
+    mode: development
+    workspace:
+      profile: DEFAULT

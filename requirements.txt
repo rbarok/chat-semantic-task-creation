@@ -1,0 +1,6 @@
+# Databricks Apps runtime deps (pyproject.toml mirrors these for local uv)
+databricks-sdk>=0.81.0
+fastapi>=0.115.0
+mlflow>=3.0.0
+psycopg[binary]>=3.2.0
+uvicorn>=0.30.0

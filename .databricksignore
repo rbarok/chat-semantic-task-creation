@@ -1,0 +1,22 @@
+# Exclude from Databricks Apps bundle upload (security + size)
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.git/
+.cursor/
+.idea/
+.vscode/
+node_modules/
+repo/
+tests/
+test-results/
+.ai-dev-kit/
+.databricks/
+*.pem
+credentials.json
+.databrickscfg

@@ -1,0 +1,11 @@
+# LLM serving — dev references an existing workspace endpoint (T21).
+#
+# This bundle does NOT create or modify model serving endpoints. The app
+# service principal receives CAN_QUERY via resources/app.yml (llm-endpoint).
+#
+# Human must confirm before deploy:
+#   databricks.yml → var.llm_serving_endpoint_name
+#   Local dev:      LLM_SERVING_ENDPOINT_NAME in .env
+#
+# Verify (optional live): uv run databricks serving-endpoints get "$LLM_SERVING_ENDPOINT_NAME"
+resources: {}
