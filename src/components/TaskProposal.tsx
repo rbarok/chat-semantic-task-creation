@@ -7,6 +7,7 @@ type TaskProposalProps = {
   sessionId: string;
   userId: string;
   proposal: TaskProposalPreview;
+  restored?: boolean;
   onResolved: () => void;
 };
 
@@ -16,7 +17,13 @@ type SavedProposal = {
   description: string | null;
 };
 
-export function TaskProposal({ sessionId, userId, proposal, onResolved }: TaskProposalProps) {
+export function TaskProposal({
+  sessionId,
+  userId,
+  proposal,
+  restored = false,
+  onResolved,
+}: TaskProposalProps) {
   const [title, setTitle] = useState(proposal.title);
   const [description, setDescription] = useState(proposal.description ?? "");
   const [busy, setBusy] = useState(false);
@@ -95,7 +102,10 @@ export function TaskProposal({ sessionId, userId, proposal, onResolved }: TaskPr
 
   return (
     <aside className="task-proposal" aria-label="Review suggested task">
-      <strong>Review suggested task</strong>
+      <div className="task-proposal__head">
+        <strong>Review suggested task</strong>
+        {restored ? <span className="pill pill--warn">From last turn — not saved</span> : null}
+      </div>
       <label className="task-proposal__field">
         Title
         <input

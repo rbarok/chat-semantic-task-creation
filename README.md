@@ -138,7 +138,7 @@ for f in sql/lakebase/00*.sql sql/lakebase/grants_app_role.sql; do
 done
 ```
 
-See `sql/lakebase/` for the full migration set (`001`–`010`).
+Apply UC analytics DDL on a SQL warehouse (see [`docs/uc-sync.md`](docs/uc-sync.md)).
 
 ## Quick start (local)
 
@@ -189,6 +189,10 @@ npm run test:e2e                                   # Playwright (backend must be
 ```
 
 Integration tests under `tests/integration/` require live Lakebase, LLM, and env vars — run only in your workspace.
+
+## Browser session behavior
+
+The chat UI stores your session id in browser local storage and reloads messages from Lakebase on refresh. Task suggestions remain drafts until you explicitly Accept. Leadership tabs remember your last tab and can filter Review/Temperature to the active chat session.
 
 ## Troubleshooting
 

@@ -1,24 +1,24 @@
-import { useState } from "react";
-
+import { useAppUser } from "./hooks/useAppUser";
+import { useAppSession } from "./context/AppSessionContext";
+import { useAppUi } from "./context/AppUiContext";
 import { Chat } from "./components/Chat";
 import { ExperimentBrowser } from "./components/ExperimentBrowser";
 import { LakebaseBrowser } from "./components/LakebaseBrowser";
 import { ReviewInbox } from "./components/ReviewInbox";
+import { SessionRefChip } from "./components/SessionRefChip";
 import { TemperatureMonitor } from "./components/TemperatureMonitor";
 import { AppSessionProvider } from "./context/AppSessionContext";
-import { useAppUser } from "./hooks/useAppUser";
+import { AppUiProvider } from "./context/AppUiContext";
 
-type AppTab = "chat" | "lakebase" | "experiment" | "review" | "temperature";
-
-export function App() {
+function AppShell() {
   const fallback = import.meta.env.VITE_USER_ID ?? "dev-user";
   const { userId, leadershipEligible } = useAppUser(fallback);
-  const [tab, setTab] = useState<AppTab>("chat");
+  const { tab, setTab } = useAppUi();
+  const { sessionRef } = useAppSession();
   const leadershipEnabled = leadershipEligible === true;
 
   return (
-    <AppSessionProvider userId={userId}>
-      <div className="shell">
+    <div className="shell">
       <header className="shell__header">
         <div className="shell__brand">
           <span className="shell__logo" aria-hidden>
@@ -29,50 +29,34 @@ export function App() {
             <h1 className="shell__title">Above</h1>
           </div>
         </div>
-        <div className="shell__user">
-          <span className="shell__user-label">Signed in as</span>
-          <span className="shell__user-id">{userId}</span>
+        <div className="shell__meta">
+          <SessionRefChip sessionRef={sessionRef} />
+          <div className="shell__user">
+            <span className="shell__user-label">Signed in as</span>
+            <span className="shell__user-id">{userId}</span>
+          </div>
         </div>
       </header>
 
       <nav className="shell__nav" aria-label="Main">
-        <button
-          type="button"
-          className={`shell__nav-btn${tab === "chat" ? " shell__nav-btn--active" : ""}`}
-          onClick={() => setTab("chat")}
-        >
-          Chat
-        </button>
-        {leadershipEnabled ? (
+        {(
+          [
+            ["chat", "Chat"],
+            ...(leadershipEnabled ? [["lakebase", "Lakebase data"] as const] : []),
+            ["experiment", "Experiment"],
+            ["review", "Review"],
+            ["temperature", "Temperature"],
+          ] as const
+        ).map(([id, label]) => (
           <button
+            key={id}
             type="button"
-            className={`shell__nav-btn${tab === "lakebase" ? " shell__nav-btn--active" : ""}`}
-            onClick={() => setTab("lakebase")}
+            className={`shell__nav-btn${tab === id ? " shell__nav-btn--active" : ""}`}
+            onClick={() => setTab(id)}
           >
-            Lakebase data
+            {label}
           </button>
-        ) : null}
-        <button
-          type="button"
-          className={`shell__nav-btn${tab === "experiment" ? " shell__nav-btn--active" : ""}`}
-          onClick={() => setTab("experiment")}
-        >
-          Experiment
-        </button>
-        <button
-          type="button"
-          className={`shell__nav-btn${tab === "review" ? " shell__nav-btn--active" : ""}`}
-          onClick={() => setTab("review")}
-        >
-          Review
-        </button>
-        <button
-          type="button"
-          className={`shell__nav-btn${tab === "temperature" ? " shell__nav-btn--active" : ""}`}
-          onClick={() => setTab("temperature")}
-        >
-          Temperature
-        </button>
+        ))}
       </nav>
 
       <main className="shell__main">
@@ -81,20 +65,26 @@ export function App() {
         ) : tab === "lakebase" ? (
           <LakebaseBrowser enabled={leadershipEnabled} />
         ) : tab === "experiment" ? (
-          <ExperimentBrowser
-            enabled={leadershipEnabled}
-            onOpenReview={() => setTab("review")}
-          />
+          <ExperimentBrowser enabled={leadershipEnabled} onOpenReview={() => setTab("review")} />
         ) : tab === "review" ? (
           <ReviewInbox enabled={leadershipEnabled} />
         ) : (
-          <TemperatureMonitor
-            enabled={leadershipEnabled}
-            onOpenReview={() => setTab("review")}
-          />
+          <TemperatureMonitor enabled={leadershipEnabled} onOpenReview={() => setTab("review")} />
         )}
       </main>
-      </div>
-    </AppSessionProvider>
+    </div>
+  );
+}
+
+export function App() {
+  const fallback = import.meta.env.VITE_USER_ID ?? "dev-user";
+  const { userId } = useAppUser(fallback);
+
+  return (
+    <AppUiProvider userId={userId}>
+      <AppSessionProvider userId={userId}>
+        <AppShell />
+      </AppSessionProvider>
+    </AppUiProvider>
   );
 }

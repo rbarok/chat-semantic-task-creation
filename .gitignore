@@ -41,6 +41,8 @@ test-results/
 
 # Cursor agent workspace (optional — not required to run the app)
 .cursor/
+AGENTS.md
+plan.md
 
 # Credentials (never commit)
 credentials.json

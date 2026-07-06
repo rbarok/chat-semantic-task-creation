@@ -9,13 +9,32 @@ import {
 } from "react";
 
 import type { ChatMessage, TaskProposalPreview } from "../hooks/useChat";
+import {
+  proposalStorageKey,
+  readBannerDismissed,
+  readLocalJson,
+  removeLocal,
+  writeBannerDismissed,
+  writeLocalJson,
+  type StoredProposal,
+} from "../lib/uiStorage";
+
+export type RestorePhase = "none" | "loading" | "ready" | "unavailable";
 
 type AppSessionContextValue = {
   sessionId: string | null;
   sessionRef: string | null;
   messages: ChatMessage[];
   pendingProposal: TaskProposalPreview | null;
+  proposalRestored: boolean;
   restoring: boolean;
+  restorePhase: RestorePhase;
+  restoreNotice: string | null;
+  bannerVisible: boolean;
+  reviewFormDirty: boolean;
+  dismissRestoreBanner: () => void;
+  setReviewFormDirty: (dirty: boolean) => void;
+  confirmStartNewConversation: () => boolean;
   startNewSession: () => void;
   setSession: (sessionId: string, sessionRef: string) => void;
   appendMessages: (...items: ChatMessage[]) => void;
@@ -67,24 +86,84 @@ export function AppSessionProvider({
   const [sessionRef, setSessionRefState] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [pendingProposal, setPendingProposalState] = useState<TaskProposalPreview | null>(null);
-  const [restoring, setRestoring] = useState(false);
+  const [proposalRestored, setProposalRestored] = useState(false);
+  const [restorePhase, setRestorePhase] = useState<RestorePhase>(() =>
+    readStoredSessionId(userId) ? "loading" : "none",
+  );
+  const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
+  const [reviewFormDirty, setReviewFormDirty] = useState(false);
+
+  const restoring = restorePhase === "loading";
+
+  const persistProposal = useCallback(
+    (session: string, proposal: TaskProposalPreview | null, restored = false) => {
+      const key = proposalStorageKey(userId, session);
+      if (!proposal) {
+        removeLocal(key);
+        return;
+      }
+      writeLocalJson(key, { ...proposal, restored } satisfies StoredProposal);
+    },
+    [userId],
+  );
+
+  const loadStoredProposal = useCallback(
+    (session: string): TaskProposalPreview | null => {
+      const stored = readLocalJson<StoredProposal>(proposalStorageKey(userId, session));
+      if (!stored?.title) {
+        return null;
+      }
+      return { title: stored.title, description: stored.description ?? null };
+    },
+    [userId],
+  );
 
   const setSession = useCallback(
     (nextId: string, nextRef: string) => {
       setSessionIdState(nextId);
       setSessionRefState(nextRef);
       writeStoredSessionId(userId, nextId);
+      setBannerDismissed(readBannerDismissed(userId, nextId));
     },
     [userId],
   );
 
   const startNewSession = useCallback(() => {
+    if (sessionId) {
+      removeLocal(proposalStorageKey(userId, sessionId));
+    }
     setSessionIdState(null);
     setSessionRefState(null);
     setMessages([]);
     setPendingProposalState(null);
+    setProposalRestored(false);
+    setRestorePhase("none");
+    setRestoreNotice(null);
+    setBannerDismissed(false);
+    setReviewFormDirty(false);
     writeStoredSessionId(userId, null);
-  }, [userId]);
+  }, [sessionId, userId]);
+
+  const confirmStartNewConversation = useCallback(() => {
+    if (!sessionId && messages.length === 0 && !pendingProposal) {
+      return true;
+    }
+    const parts: string[] = [];
+    if (pendingProposal) {
+      parts.push("an unsaved task suggestion");
+    }
+    if (reviewFormDirty) {
+      parts.push("unsaved review edits");
+    }
+    if (messages.length > 0 && parts.length === 0) {
+      parts.push("this conversation");
+    }
+    const detail = parts.length > 0 ? parts.join(" and ") : "your current session";
+    return window.confirm(
+      `Start a new conversation? You will leave ${detail}. Nothing is saved until you accept a task.`,
+    );
+  }, [messages.length, pendingProposal, reviewFormDirty, sessionId]);
 
   const clearSessionIfRef = useCallback(
     (ref: string) => {
@@ -105,11 +184,34 @@ export function AppSessionProvider({
 
   const setPendingProposal = useCallback((proposal: TaskProposalPreview | null) => {
     setPendingProposalState(proposal);
+    setProposalRestored(false);
   }, []);
+
+  useEffect(() => {
+    if (!sessionId) {
+      return;
+    }
+    if (pendingProposal) {
+      persistProposal(sessionId, pendingProposal, proposalRestored);
+    } else {
+      persistProposal(sessionId, null);
+    }
+  }, [pendingProposal, persistProposal, proposalRestored, sessionId]);
 
   const clearPendingProposal = useCallback(() => {
     setPendingProposalState(null);
-  }, []);
+    setProposalRestored(false);
+    if (sessionId) {
+      persistProposal(sessionId, null);
+    }
+  }, [persistProposal, sessionId]);
+
+  const dismissRestoreBanner = useCallback(() => {
+    setBannerDismissed(true);
+    if (sessionId) {
+      writeBannerDismissed(userId, sessionId);
+    }
+  }, [sessionId, userId]);
 
   useEffect(() => {
     const stored = readStoredSessionId(userId);
@@ -117,13 +219,17 @@ export function AppSessionProvider({
     setSessionRefState(null);
     setMessages([]);
     setPendingProposalState(null);
+    setProposalRestored(false);
+    setRestoreNotice(null);
+    setBannerDismissed(stored ? readBannerDismissed(userId, stored) : false);
     if (!stored) {
+      setRestorePhase("none");
       return;
     }
 
     let cancelled = false;
     async function restore() {
-      setRestoring(true);
+      setRestorePhase("loading");
       try {
         const params = new URLSearchParams({ user_id: userId });
         const response = await fetch(`/api/chat/sessions/${stored}?${params.toString()}`);
@@ -132,7 +238,12 @@ export function AppSessionProvider({
             writeStoredSessionId(userId, null);
             if (!cancelled) {
               setSessionIdState(null);
+              setRestorePhase("unavailable");
+              setRestoreNotice("Previous session is unavailable — starting fresh.");
             }
+          } else if (!cancelled) {
+            setRestorePhase("ready");
+            setRestoreNotice("Could not reload the previous session. You can keep chatting.");
           }
           return;
         }
@@ -153,11 +264,16 @@ export function AppSessionProvider({
             content: message.content,
           })),
         );
+        const storedProposal = loadStoredProposal(data.session_id);
+        if (storedProposal) {
+          setPendingProposalState(storedProposal);
+          setProposalRestored(true);
+        }
+        setRestorePhase("ready");
       } catch {
-        // Keep stored id; user can continue chatting.
-      } finally {
         if (!cancelled) {
-          setRestoring(false);
+          setRestorePhase("ready");
+          setRestoreNotice("Could not reload the previous session. You can keep chatting.");
         }
       }
     }
@@ -166,7 +282,14 @@ export function AppSessionProvider({
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [loadStoredProposal, userId]);
+
+  const bannerVisible =
+    !bannerDismissed &&
+    restorePhase === "ready" &&
+    sessionId !== null &&
+    messages.length > 0 &&
+    restoreNotice === null;
 
   const value = useMemo(
     () => ({
@@ -174,7 +297,15 @@ export function AppSessionProvider({
       sessionRef,
       messages,
       pendingProposal,
+      proposalRestored,
       restoring,
+      restorePhase,
+      restoreNotice,
+      bannerVisible,
+      reviewFormDirty,
+      dismissRestoreBanner,
+      setReviewFormDirty,
+      confirmStartNewConversation,
       startNewSession,
       setSession,
       appendMessages,
@@ -188,7 +319,14 @@ export function AppSessionProvider({
       sessionRef,
       messages,
       pendingProposal,
+      proposalRestored,
       restoring,
+      restorePhase,
+      restoreNotice,
+      bannerVisible,
+      reviewFormDirty,
+      dismissRestoreBanner,
+      confirmStartNewConversation,
       startNewSession,
       setSession,
       appendMessages,

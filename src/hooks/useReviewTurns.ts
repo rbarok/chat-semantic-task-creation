@@ -40,6 +40,7 @@ export type ReviewTurnsPage = {
 type ReviewFilters = {
   awaiting_user?: boolean;
   assignment_source?: string;
+  session_ref?: string;
 };
 
 export function useReviewTurns(enabled: boolean, filters: ReviewFilters = {}) {
@@ -60,6 +61,9 @@ export function useReviewTurns(enabled: boolean, filters: ReviewFilters = {}) {
     if (filters.assignment_source) {
       params.set("assignment_source", filters.assignment_source);
     }
+    if (filters.session_ref) {
+      params.set("session_ref", filters.session_ref);
+    }
     try {
       const response = await fetch(`/api/review/turns?${params.toString()}`);
       if (!response.ok) {
@@ -73,7 +77,7 @@ export function useReviewTurns(enabled: boolean, filters: ReviewFilters = {}) {
     } finally {
       setLoading(false);
     }
-  }, [enabled, filters.assignment_source, filters.awaiting_user]);
+  }, [enabled, filters.assignment_source, filters.awaiting_user, filters.session_ref]);
 
   useEffect(() => {
     void refresh();

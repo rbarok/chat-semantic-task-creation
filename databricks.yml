@@ -6,14 +6,14 @@ include:
 
 variables:
   lakebase_project_id:
-    description: Lakebase Autoscaling project ID (dev — confirm with human before first deploy)
-    default: llm-chat-dev
+    description: Lakebase Autoscaling project ID — replace with your project slug
+    default: your-lakebase-dev
   lakebase_branch:
     description: Lakebase branch resource path
-    default: projects/llm-chat-dev/branches/production
+    default: projects/your-lakebase-dev/branches/production
   lakebase_database:
     description: Lakebase database resource path on the production branch
-    default: projects/llm-chat-dev/branches/production/databases/databricks-postgres
+    default: projects/your-lakebase-dev/branches/production/databases/databricks-postgres
   llm_serving_endpoint_name:
     description: Existing Foundation Model / serving endpoint name (human confirms per workspace)
     default: databricks-gpt-oss-20b

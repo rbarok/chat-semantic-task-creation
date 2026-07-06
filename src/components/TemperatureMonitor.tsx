@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useAppSession } from "../context/AppSessionContext";
+import { useAppUi } from "../context/AppUiContext";
+import { useAppUser } from "../hooks/useAppUser";
 import {
   AGGREGATE_SESSION_REF,
   deleteTemperatureSession,
@@ -9,7 +11,9 @@ import {
   useTemperatureDetail,
   useTemperatureSessions,
 } from "../hooks/useTemperature";
+import { readTempSelectedRef, writeTempSelectedRef } from "../lib/uiStorage";
 import { LeadershipPanel } from "./LeadershipPanel";
+import { SessionFilterChip } from "./SessionRefChip";
 import { CompanySentimentBanner, DimensionGroups } from "./temperature/DimensionGroups";
 import { formatEventType, formatTime, pct, pointValue } from "./temperature/format";
 import { SessionList } from "./temperature/SessionList";
@@ -22,34 +26,50 @@ type TemperatureMonitorProps = {
 };
 
 export function TemperatureMonitor({ enabled, onOpenReview }: TemperatureMonitorProps) {
-  const { clearSessionIfRef } = useAppSession();
+  const fallback = import.meta.env.VITE_USER_ID ?? "dev-user";
+  const { userId } = useAppUser(fallback);
+  const { sessionRef, clearSessionIfRef } = useAppSession();
+  const { filterToCurrentChat, setFilterToCurrentChat } = useAppUi();
   const { sessions, loading: sessionsLoading, error: sessionsError, refresh: refreshSessions } =
     useTemperatureSessions(enabled);
   const { dimensions, loading: dimensionsLoading, error: dimensionsError } = usePulseDimensions(enabled);
   const { sentiment, error: sentimentError, refresh: refreshSentiment } = useCompanySentiment(enabled);
-  const [selectedRef, setSelectedRef] = useState<string | null>(AGGREGATE_SESSION_REF);
+  const [selectedRef, setSelectedRefState] = useState<string | null>(() => readTempSelectedRef(userId));
   const [deletingRef, setDeletingRef] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (filterToCurrentChat && sessionRef) {
+      setSelectedRefState(sessionRef);
+      writeTempSelectedRef(userId, sessionRef);
+    }
+  }, [filterToCurrentChat, sessionRef, userId]);
+
+  function setSelectedRef(ref: string) {
+    setSelectedRefState(ref);
+    writeTempSelectedRef(userId, ref);
+  }
 
   const activeRef = selectedRef ?? sessions[0]?.session_ref ?? AGGREGATE_SESSION_REF;
   const isOrgView = activeRef === AGGREGATE_SESSION_REF;
   const { series, events, currents, loading: detailLoading, error: detailError, refresh: refreshDetail } =
     useTemperatureDetail(enabled, activeRef);
 
-  async function handleDeleteSession(sessionRef: string) {
-    if (sessionRef === AGGREGATE_SESSION_REF) {
+  async function handleDeleteSession(sessionRefToDelete: string) {
+    if (sessionRefToDelete === AGGREGATE_SESSION_REF) {
       return;
     }
-    const label = sessions.find((s) => s.session_ref === sessionRef)?.session_label ?? "this session";
+    const label =
+      sessions.find((s) => s.session_ref === sessionRefToDelete)?.session_label ?? "this session";
     if (!window.confirm(`Delete "${label}" and all related chat, pulse, and review data?`)) {
       return;
     }
     setDeleteError(null);
-    setDeletingRef(sessionRef);
+    setDeletingRef(sessionRefToDelete);
     try {
-      await deleteTemperatureSession(sessionRef);
-      clearSessionIfRef(sessionRef);
-      if (selectedRef === sessionRef) {
+      await deleteTemperatureSession(sessionRefToDelete);
+      clearSessionIfRef(sessionRefToDelete);
+      if (selectedRef === sessionRefToDelete) {
         setSelectedRef(AGGREGATE_SESSION_REF);
       }
       await Promise.all([refreshSessions(), refreshDetail(), refreshSentiment()]);
@@ -88,6 +108,27 @@ export function TemperatureMonitor({ enabled, onOpenReview }: TemperatureMonitor
       className="temp-panel temp-panel--disabled"
       message="Leadership access required to gather company sentiment and decision-readiness signals."
     >
+      <SessionFilterChip
+        sessionRef={sessionRef}
+        enabled={filterToCurrentChat && activeRef === sessionRef}
+        onClear={() => {
+          setFilterToCurrentChat(false);
+          setSelectedRef(AGGREGATE_SESSION_REF);
+        }}
+      />
+      {sessionRef && !filterToCurrentChat ? (
+        <button
+          type="button"
+          className="btn btn--ghost btn--sm session-filter-toggle"
+          onClick={() => {
+            setFilterToCurrentChat(true);
+            setSelectedRef(sessionRef);
+          }}
+        >
+          Focus current chat ({sessionRef})
+        </button>
+      ) : null}
+
       <div className="temp-layout">
         <aside className="temp-sidebar">
           <div className="temp-sidebar__head">
@@ -107,8 +148,7 @@ export function TemperatureMonitor({ enabled, onOpenReview }: TemperatureMonitor
             deletingRef={deletingRef}
           />
           <p className="temp-muted temp-sidebar__hint">
-            Organization pulse rolls up the latest bucket from every session. Select a session below to go back in
-            time.
+            Organization pulse rolls up the latest bucket from every session. Select a session to drill in.
           </p>
         </aside>
 

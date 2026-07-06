@@ -1,9 +1,9 @@
 -- UC analytics: pulse temperature summary (Phase 5 — T80)
 -- Persona: Unity Catalog
 -- Classification: internal — bucket scalars + event counts only; no user text
--- Catalog: dev_llm_chat.analytics.pulse_temperature_summary
+-- UC objects: dev_llm_chat.analytics.pulse_temperature_summary
 
-CREATE TABLE IF NOT EXISTS ${catalog}.analytics.pulse_temperature_summary (
+CREATE TABLE IF NOT EXISTS dev_llm_chat.analytics.pulse_temperature_summary (
     session_ref         STRING NOT NULL COMMENT 'Opaque session reference — not raw UUID',
     bucket_start        TIMESTAMP NOT NULL,
     bucket_end          TIMESTAMP NOT NULL,
@@ -23,4 +23,17 @@ CREATE TABLE IF NOT EXISTS ${catalog}.analytics.pulse_temperature_summary (
     synced_at           TIMESTAMP NOT NULL
 )
 USING DELTA
-COMMENT 'Phase 5 temperature bucket scalars — metadata only, no message bodies';
+COMMENT 'Phase 5 temperature bucket scalars — metadata only, no message bodies'
+TBLPROPERTIES (
+    'delta.feature.allowColumnDefaults' = 'supported',
+    'source_system' = 'lakebase',
+    'source_table' = 'app.pulse_timeseries',
+    'data_classification' = 'internal'
+);
+
+ALTER TABLE dev_llm_chat.analytics.pulse_temperature_summary SET TAGS (
+    'environment' = 'dev',
+    'data_domain' = 'llm_task_chat_analytics',
+    'data_classification' = 'internal',
+    'source' = 'lakebase.app.pulse_timeseries'
+);
